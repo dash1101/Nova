@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0-beta.6 (server)
+- **The app store's file browser is now FileBrowser Quantum.** The original File Browser was archived on September 1,
+  2026: no more releases and no more security fixes, with known issues left open. Quantum is its actively maintained
+  successor (browse, upload, search, preview and share your files from any browser). Its first login uses a random
+  password from its log (`sudo docker logs filebrowser | grep 'initial admin password'`) and then asks you to choose
+  your own. Installs of the old File Browser keep running: uninstall and reinstall it from the store to switch.
+- **The store's File Browser couldn't start.** Its image runs as a regular user, but the store made its data folder
+  root's, so it restarted over and over. Store entries can now say which user owns the data folder.
+- **The store checks that an app stays up before it says "Done".** It watches the app for a few seconds after
+  starting it; one that keeps restarting or quits with an error is reported with its last log lines and removed again,
+  instead of being announced as installed. The same goes for custom apps.
+- **Nextcloud from the store stays on version 35.** It followed `latest`, so an update could jump to the next major
+  version on its own, which is how Nextcloud installs tend to break. Moving to a new major version is now a deliberate
+  change.
+
 ## 1.0.0-beta.5 (Android app)
 - **Instant alerts recover right away from a phone clock that's off.** Nova signs every request with the time, and a
   server refuses one whose time is too far off. Ordinary requests already learned the server's clock and signed again;

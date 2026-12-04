@@ -180,6 +180,33 @@ check("…the same device opening another one ends the first", bye is not None a
 q3 = stream(None, "/api/v1/events/stream")
 check("…and it isn't open to anyone unsigned", q3.get(timeout=10) == ("status", 401))
 
+print("\nApp store: FileBrowser Quantum installs and stays up")
+def task(kind, spec, secs=300):
+    rc, so, se = sh("sudo", "/usr/lib/nova-api/helper", "task-start", kind, json.dumps(spec))
+    try: tid = json.loads(so)["id"]
+    except (ValueError, KeyError): return {"state": "not started", "error": (so + se)[-300:]}
+    end = time.time() + secs
+    while time.time() < end:
+        rc, so, _ = sh("sudo", "/usr/lib/nova-api/helper", "task-status", tid)
+        try: t = json.loads(so)
+        except ValueError: t = {}
+        if t.get("state") not in (None, "running"): return t
+        time.sleep(3)
+    return {"state": "timed out"}
+t = task("store-install", {"id": "filebrowser"})
+check("it installs from the store", t.get("state") == "done", (t.get("state"), t.get("error"), (t.get("log") or [])[-3:]))
+rc, so, _ = sh("docker", "inspect", "-f", "{{.State.Status}} {{.RestartCount}}", "filebrowser")
+check("…and keeps running (its data folder belongs to the user it runs as)", so.split()[:2] == ["running", "0"], so)
+rc, logs, _ = sh("sudo", "docker", "logs", "filebrowser")
+pw = next((l.split()[-1].split("\x1b")[0] for l in logs.splitlines() if "initial admin password" in l), "")
+try:
+    with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:8180/api/auth/login?username=admin", method="POST", headers={"X-Password": pw}), timeout=10) as r: st, body = r.status, r.read()
+except urllib.error.HTTPError as e: st, body = e.code, e.read()
+except Exception as e: st, body = -1, str(e).encode()
+check("…its first login asks you to choose your own password", pw and st == 403 and b"password change" in body, (bool(pw), st, body[:120]))
+t = task("store-uninstall", {"id": "filebrowser"})
+check("…and uninstalls cleanly", t.get("state") == "done" and sh("docker", "inspect", "filebrowser")[0] != 0, (t.get("state"), t.get("error")))
+
 print("\nThe Nova Server window")
 p = subprocess.Popen(["sudo", "/usr/sbin/nova-gui", "--serve", "--print-url"], stdout=subprocess.PIPE, text=True)
 url = (p.stdout.readline() or "").strip(); check("starts and gives its address", url.startswith("http://localhost:") and "?k=" in url, url[:40])

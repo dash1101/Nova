@@ -78,6 +78,21 @@ def pull(cwd, log, progress, lo=5, hi=80):
         if p.wait() != 0: raise RuntimeError(f"couldn't download {img} — check the name and your internet connection")
     progress(hi)
 
+def settled(cwd, log, secs=15):
+    """After `up -d`: are its containers still running a few seconds later? An app that can't start (wrong folder
+    owner, bad settings) keeps restarting, and `up -d` has already said yes. Raises with its last log lines if so."""
+    end = time.time() + secs; bad = []
+    while time.time() < end:
+        time.sleep(3)
+        rc, so, _ = run(["docker", "compose", "ps", "-a", "--format", "{{.Name}} {{.State}} {{.ExitCode}}"], timeout=30, cwd=cwd)
+        bad = [l.split()[0] for l in so.splitlines() if len(l.split()) == 3 and
+               (l.split()[1] == "restarting" or (l.split()[1] == "exited" and l.split()[2] != "0"))]
+        if bad: break
+    if bad:
+        rc, so, se = run(["docker", "compose", "logs", "--no-color", "--tail", "8"], timeout=30, cwd=cwd)
+        tail = " | ".join(l.split("|", 1)[-1].strip() for l in (so + se).splitlines()[-4:] if l.strip())
+        raise RuntimeError(f"it started but keeps stopping ({', '.join(bad)}): {tail[-300:]}")
+
 
 # ── the store ────────────────────────────────────────────────────────────────────────────
 def store_install(spec, log, progress):
@@ -95,6 +110,12 @@ def store_install(spec, log, progress):
         subs[k] = v
     log(f"Setting up {d}"); progress(3)
     os.makedirs(f"{d}/data", exist_ok=True)
+    owner = str(t.get("data_owner", ""))                           # an image that runs as a set user (not root) must own its data
+    if owner:
+        if not re.fullmatch(r"[0-9]{1,6}:[0-9]{1,6}", owner): raise ValueError("bad data_owner in the store entry")
+        uid, gid = (int(x) for x in owner.split(":"))
+        for root, dirs, files in os.walk(f"{d}/data"):
+            for n in [root] + [os.path.join(root, x) for x in dirs + files]: os.lchown(n, uid, gid)
     alphabet = string.ascii_letters + string.digits
     for i in range(1, 4): subs[f"SECRET{i}"] = "".join(secrets.choice(alphabet) for _ in range(32))
     compose = t["compose"]
@@ -109,6 +130,7 @@ def store_install(spec, log, progress):
         log("Starting…"); progress(85)
         rc, so, se = run(["docker", "compose", "up", "-d"], cwd=d, timeout=900)
         if rc != 0: raise RuntimeError("couldn't start it: " + se.strip()[-300:])
+        log("Checking that it stays up…"); settled(d, log)
     except Exception:
         run(["docker", "compose", "down"], cwd=d, timeout=300)
         try: os.remove(f"{d}/docker-compose.yml")
@@ -193,6 +215,7 @@ def custom_install(spec, log, progress):
         log("Starting…"); progress(88)
         rc, so, se = run(["docker", "compose", "up", "-d"], cwd=d, timeout=900)
         if rc != 0: raise RuntimeError("couldn't start it: " + se.strip()[-300:])
+        log("Checking that it stays up…"); settled(d, log)
     except Exception:
         run(["docker", "compose", "down"], cwd=d, timeout=300); shutil.rmtree(d, ignore_errors=True); raise
     with open(f"{d}/.nova-custom", "w") as f: json.dump({"name": name, "installed": time.strftime("%F %T")}, f)
