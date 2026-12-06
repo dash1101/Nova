@@ -47,7 +47,7 @@ def lights_ready():
     (sudo nova lighting makes /var/lib/nova-rgb) or OpenRGB is on in Labs — not on a server without that hardware."""
     return nova_rgb is not None and (os.path.isdir("/var/lib/nova-rgb") or bool(load_json(SETTINGS, {}).get("labs", {}).get("openrgb")))
 
-API_VERSION = "1.0.0-beta.6"
+API_VERSION = "1.0.0-beta.7"
 # The API contract (docs/API.md). API_LEVEL only ever goes up: each new level adds endpoints or fields, never removes or
 # changes one. MIN_LEVEL is the oldest level this server still answers in full (old apps keep working back to it).
 # MIN_CLIENT: the oldest app builds still served, per platform — 0 = all of them. Raising it is the last resort, after
@@ -95,7 +95,7 @@ LABS_STATE = f"{DATA}/labs-state.json"           # written by labs.py (root): la
 RAW_BODY_PATHS = ("/api/v1/files/upload", "/api/v1/files/save", "/api/v1/assistant/hear")
 FILE_UNLOCK = {}          # browser device id → until when it may change files (after a phone approved it)
 TEMPS = tuple(range(50, 111))                # °C a CPU warning can be set to (Settings → Notifications → CPU temperature)
-NOTIFY_KEYS = {"push_min_level": ("info", "warning", "critical"), "push_logins": bool, "push_usb": bool,
+NOTIFY_KEYS = {"push_min_level": ("info", "warning", "critical"), "push_logins": bool, "push_usb": bool, "push_usb_drives": bool,
                "discord_paused": bool, "cpu_temp_warn": TEMPS, "cpu_temp_crit": TEMPS}
 EVENTS = plat.p("/var/lib/nova-alerts/www/events.json")
 APK_DIR = f"{DATA}/apk"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta.7 (server and apps)
+- **A switch for USB drives in Notifications** (app and Nova web), next to "USB devices". Boards like a Raspberry Pi
+  Pico or an ESP32 show up as a small drive every time they're flashed or reset, so Nova kept announcing a new drive
+  and raising a critical "Drive missing" alert, then resolving it, over and over. Turn "USB drives" off and Nova stops
+  watching USB drives altogether (and drops the alerts it already has for them). Drives inside the server aren't
+  affected.
+- **Empty drives are never watched.** A drive that reports 0 bytes (a card reader with no card in it, a board's
+  placeholder drive) can't hold anything, so it no longer raises "New drive" or "Drive missing" alerts.
+
 ## 1.0.0-beta.6 (server)
 - **The app store's file browser is now FileBrowser Quantum.** The original File Browser was archived on September 1,
   2026: no more releases and no more security fixes, with known issues left open. Quantum is its actively maintained

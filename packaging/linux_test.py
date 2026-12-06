@@ -180,6 +180,14 @@ check("…the same device opening another one ends the first", bye is not None a
 q3 = stream(None, "/api/v1/events/stream")
 check("…and it isn't open to anyone unsigned", q3.get(timeout=10) == ("status", 401))
 
+print("\nNotification settings")
+s, r = d.call("GET", "/api/v1/notify"); check("USB drives can be switched off (boards that show up as drives)", s == 200 and r.get("push_usb_drives") is True, (s, r))
+s, r = d.call("POST", "/api/v1/notify", {"push_usb_drives": False}); s2, r2 = d.call("GET", "/api/v1/notify")
+check("…and the choice is kept", s == 200 and r2.get("push_usb_drives") is False, (s, r, r2))
+rc, so, _ = sh("sudo", "python3", "-c", "import json; print(json.load(open('/etc/nova-alerts/config.json')).get('push_usb_drives'))")
+check("…where the monitor reads it", so.strip() == "False", so)
+d.call("POST", "/api/v1/notify", {"push_usb_drives": True})
+
 print("\nApp store: FileBrowser Quantum installs and stays up")
 def task(kind, spec, secs=300):
     rc, so, se = sh("sudo", "/usr/lib/nova-api/helper", "task-start", kind, json.dumps(spec))

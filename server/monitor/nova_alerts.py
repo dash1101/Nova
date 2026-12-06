@@ -45,7 +45,7 @@ if not WINDOWS: import fcntl
 
 CONFIG_FILE = os.environ.get("NOVA_ALERTS_CONFIG", _p("/etc/nova-alerts/config.json"))
 APP_NOTIFY_FILE = _p("/var/lib/nova-api/notify.json")   # notification choices made in the Nova app (allowlisted keys only)
-APP_NOTIFY_KEYS = {"push_min_level": ("info", "warning", "critical"), "push_logins": bool, "push_usb": bool,
+APP_NOTIFY_KEYS = {"push_min_level": ("info", "warning", "critical"), "push_logins": bool, "push_usb": bool, "push_usb_drives": bool,
                    "discord_paused": bool, "cpu_temp_warn": tuple(range(50, 111)), "cpu_temp_crit": tuple(range(50, 111))}
 _DIR = os.environ.get("NOVA_ALERTS_DIR", _p("/var/lib/nova-alerts"))      # (overridable for testing)
 STATE_FILE  = f"{_DIR}/state.json"
@@ -122,6 +122,7 @@ DEFAULTS = {
     "push_min_level": "info",               # lowest level that reaches the phone
     "push_logins": True,
     "push_usb": True,
+    "push_usb_drives": True,                 # USB drives in the drive inventory (off: boards like a Pico that show up as one)
     "critical_reminder_hours": 12,
     "thresholds": {
         "cpu_temp_warn": 85, "cpu_temp_crit": 95,
@@ -713,7 +714,15 @@ class Monitor:
             known.pop(serial, None); self.st["conditions"].pop(f"drive:{serial}", None)
             self.st["counters"].get("smart", {}).pop(serial, None)
             self.st["counters"].get("smart_baseline", {}).pop(serial, None)
-        now_set = {k: v for k, v in now_set.items() if k not in self.cfg.get("retired_drives", [])}
+        # Not watched: drives with nothing in them (0 bytes: a card reader without a card, a board's placeholder drive), and
+        # USB drives at all when "USB drives" is off in the app's Notifications (a Raspberry Pi Pico or an ESP32 shows up as
+        # a drive each time it's flashed or reset, so it would be "found" and "missing" over and over).
+        usb_too = self.cfg.get("push_usb_drives", True)
+        watched = lambda d: str(d.get("size") or "").strip() not in ("0B", "0", "") and (usb_too or d.get("tran") != "usb")
+        for serial in [s for s, d in known.items() if not watched(d)]:
+            known.pop(serial, None); self.st["conditions"].pop(f"drive:{serial}", None)
+            for c in ("smart", "smart_baseline"): self.st["counters"].get(c, {}).pop(serial, None)
+        now_set = {k: v for k, v in now_set.items() if k not in self.cfg.get("retired_drives", []) and watched(v)}
         if known:
             for serial, d in now_set.items():
                 if serial not in known:

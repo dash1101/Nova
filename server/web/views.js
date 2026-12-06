@@ -1152,7 +1152,8 @@ export async function notify(ctx) {
       ${s ? `${sec("Discord")}${group((isAdmin() ? row(S.cache["/api/v1/notify/discord"]?.configured ? "Discord channel" : "Set up Discord", { sub: S.cache["/api/v1/notify/discord"]?.configured ? `Sending to ${S.cache["/api/v1/notify/discord"].hint} · click to change or test` : "Get alerts in a Discord channel too — paste its webhook link", blue: !!S.cache["/api/v1/notify/discord"]?.configured, icon: "bell", tint: "#5865f2", click: "discord" }) : "")
           + switchRow("Discord pings", s.discord_paused ? "Paused — alerts still show in the Inbox" : "On", !s.discord_paused, "set:discord_paused")
           + row("Send to Discord", { sub: (LV.find(l => l[0] === s.push_min_level) || [0, "—"])[1], blue: true, click: "level" }))}
-        ${sec("What counts")}${group(switchRow("Logins", "Someone signs in to the server", s.push_logins, "set:push_logins", { blue: false }) + switchRow("USB devices", "Plugged in or unplugged", s.push_usb, "set:push_usb", { blue: false }))}
+        ${sec("What counts")}${group(switchRow("Logins", "Someone signs in to the server", s.push_logins, "set:push_logins", { blue: false }) + switchRow("USB devices", "Plugged in or unplugged", s.push_usb, "set:push_usb", { blue: false })
+          + ("push_usb_drives" in s ? switchRow("USB drives", "Connected or removed — turn off if boards like a Pico or an ESP32 show up as drives when you flash them", s.push_usb_drives, "set:push_usb_drives", { blue: false }) : ""))}
         ${s.cpu_temp_warn != null ? sec("CPU temperature") + group(row("Warn at", { sub: `${s.cpu_temp_warn} °C`, blue: true, click: "temp:cpu_temp_warn" })
           + row("Critical at", { sub: `${s.cpu_temp_crit} °C`, blue: true, click: "temp:cpu_temp_crit" }))
           + note("An alert comes when the CPU stays at or above the warning; at the critical temperature it turns red. Most desktop CPUs are fine up to about 90–95 °C.") : ""}` : note("Loading…")}

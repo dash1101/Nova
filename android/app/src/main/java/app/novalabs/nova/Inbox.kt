@@ -245,6 +245,9 @@ import java.util.*
                 SwitchRow("Logins", "Someone signs in to the server", s.optBoolean("push_logins")) { set("push_logins", it) }
                 RowDivider()
                 SwitchRow("USB devices", "Plugged in or unplugged", s.optBoolean("push_usb")) { set("push_usb", it) }
+                if (s.has("push_usb_drives")) { RowDivider()
+                    SwitchRow("USB drives", "Connected or removed — turn off if boards like a Pico or an ESP32 show up as drives when you flash them",
+                        s.optBoolean("push_usb_drives")) { set("push_usb_drives", it) } }
             }
             if (s.has("cpu_temp_warn")) {                                    // (servers before 1.0.0-beta.2 don't have it)
                 SectionLabel("CPU temperature")
