@@ -9,6 +9,9 @@
     own folders (Windows, Program Files, ProgramData, Recovery…) and other people's profiles by itself.
   - Deleting moves things to a "Nova Trash" folder in your profile, where you can get them back from Explorer.
   - As everywhere, only admins can use it, and a browser needs your phone's approval before it changes files.
+- **CI checks every platform's package for missing modules.** A server module left out of one platform's package only
+  showed up as a crash there; that's how the Windows file manager was found missing `files.py`. Modules meant for some
+  platforms only are now listed, with the reason, in `packaging/check_packages.py`.
 
 ## 1.0.0-beta.7 (server and apps)
 - **A switch for USB drives in Notifications** (app and Nova web), next to "USB devices". Boards like a Raspberry Pi

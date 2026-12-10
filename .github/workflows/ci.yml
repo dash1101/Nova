@@ -27,6 +27,8 @@ jobs:
           bad=0; for f in server/api/*.py server/monitor/*.py server/api/nova server/api/nova-gui server/api/nova-setup server/api/nova-setup-gui server/api/nova-update packaging/*.py; do
             python3 -m pyflakes "$f" 2>&1 | grep -E "undefined name|referenced before assignment" && bad=1; done
           [ "$bad" = 0 ]
+      - name: Every module the code imports is in every platform's package
+        run: python3 packaging/check_packages.py
       - name: Build package
         run: packaging/build-deb.sh
       - name: The tarball unpacks the way every installed updater unpacks it
