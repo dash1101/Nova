@@ -4,14 +4,22 @@ terminal uses), never as root — so it can see and change exactly what you coul
 Deleting moves things to that account's Trash (~/.local/share/Trash), so it can be undone.
 
 Called by the root helper, which first drops to that account (drop()).
+
+Windows: the helper can't become another account there (it runs as SYSTEM), so instead the file manager keeps out of
+Windows' own folders and other people's profiles (allowed()). Paths go to the apps in the same shape as everywhere else
+— /C/Users/you/file.txt for C:\\Users\\you\\file.txt, and / lists the drives — so the apps don't need to know. Deleting
+moves things to a "Nova Trash" folder in your profile (SYSTEM's Recycle Bin wouldn't be yours).
 """
-import base64, json, mimetypes, os, pwd, grp, shutil, stat, sys, time, urllib.parse
+import base64, json, mimetypes, os, shutil, stat, sys, time, urllib.parse
+WIN = os.name == "nt"
+if not WIN: import pwd, grp
 
 MAX_TEXT = 1024 * 1024            # open / save as text up to 1 MB
 
 
 def drop(u):
-    """Become the user `u` (pwd entry) for the rest of this process."""
+    """Become the user `u` (pwd entry) for the rest of this process. (Windows: nothing to do — see allowed().)"""
+    if WIN: return
     if sys.platform == "darwin": os.initgroups(u.pw_name, u.pw_gid)      # (a Mac account can be in more groups than setgroups takes)
     else: os.setgroups(os.getgrouplist(u.pw_name, u.pw_gid))
     os.setgid(u.pw_gid); os.setuid(u.pw_uid)
@@ -22,7 +30,61 @@ def norm(p, home):
     p = str(p or "").strip() or home
     if p.startswith("~"): p = home + p[1:]
     if not p.startswith("/") or "\0" in p: raise ValueError("a full path, like /home/you/file.txt")
+    if WIN:
+        q = to_os(p)
+        if q is None: raise ValueError("pick a drive first")
+        return allowed(q, home)
     return os.path.normpath(p)
+
+# ── Windows: /C/Users/you ↔ C:\Users\you, and what SYSTEM must not touch for you ──
+def to_os(p):
+    """'/C/Users/you' → 'C:\\Users\\you'; '/' → None (the list of drives)."""
+    parts = [x for x in p.replace("\\", "/").split("/") if x]
+    if not parts: return None
+    d = parts[0].rstrip(":")
+    if len(d) != 1 or not d.isalpha(): raise ValueError("a full path, like /C/Users/you/file.txt")
+    return os.path.normpath(d.upper() + ":\\" + "\\".join(parts[1:]))
+
+def to_ui(p):
+    """'C:\\Users\\you' → '/C/Users/you'."""
+    if not WIN or not p or not (len(p) >= 2 and p[1] == ":"): return p
+    rest = p[2:].replace("\\", "/").strip("/")
+    return "/" + p[0].upper() + ("/" + rest if rest else "")
+
+SYSTEM_DIRS = {"windows", "program files", "program files (x86)", "programdata", "recovery", "boot", "perflogs",
+               "$recycle.bin", "system volume information", "$windows.~bt", "$windows.~ws", "config.msi"}
+def allowed(q, home):
+    """Windows' own folders and other people's profiles are off limits (the helper runs as SYSTEM, so Windows wouldn't stop it)."""
+    me = to_os(home) or ""
+    sysdrive = (os.environ.get("SystemDrive") or "C:").upper()[:1]
+    for path in {q, os.path.realpath(q)}:                          # (a link inside your folder pointing at the Windows folder counts too)
+        parts = [x.lower() for x in path.replace("/", "\\").split("\\") if x]
+        if len(parts) < 2: continue
+        top = parts[1]
+        if top in ("$recycle.bin", "system volume information") or (parts[0][:1].upper() == sysdrive and top in SYSTEM_DIRS):
+            raise ValueError("Windows' own folders are off limits here")
+        if parts[0][:1].upper() == sysdrive and top == "users" and len(parts) > 2 and parts[2] != "public" \
+                and not os.path.normcase(path).startswith(os.path.normcase(me) + "\\") and os.path.normcase(path) != os.path.normcase(me):
+            raise ValueError("that's another person's folder")
+    return q
+
+def drives():
+    out = []
+    for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        r = f"{c}:\\"
+        if not os.path.exists(r): continue
+        try: du = shutil.disk_usage(r)
+        except OSError: continue                                    # (an empty card reader, a DVD drive)
+        out.append({"name": c, "dir": True, "link": False, "size": 0, "mtime": 0, "mode": "drwxr-xr-x", "owner": "", "hidden": False,
+                    "writable": True, "mime": "", "free": du.free, "total": du.total})
+    return out
+
+def ui(res):
+    """A result with Windows paths in it → the apps' /C/… shape."""
+    if WIN and isinstance(res, dict):
+        for k in ("path", "parent", "home"):
+            if isinstance(res.get(k), str): res[k] = to_ui(res[k])
+    return res
 
 def name_ok(n):
     n = str(n or "").strip()
@@ -38,12 +100,17 @@ def entry(dirpath, n):
         try: st2 = os.stat(p); isdir = stat.S_ISDIR(st2.st_mode); size = st2.st_size
         except OSError: isdir, size = False, 0
     else: isdir, size = stat.S_ISDIR(st.st_mode), st.st_size
-    try: owner = pwd.getpwuid(st.st_uid).pw_name
-    except KeyError: owner = str(st.st_uid)
+    if WIN: owner, hidden = "", n.startswith(".") or bool(getattr(st, "st_file_attributes", 0) & 0x6)   # (hidden or system)
+    else:
+        try: owner = pwd.getpwuid(st.st_uid).pw_name
+        except KeyError: owner = str(st.st_uid)
+        hidden = n.startswith(".")
     return {"name": n, "dir": isdir, "link": link, "size": 0 if isdir else size, "mtime": int(st.st_mtime), "mode": stat.filemode(st.st_mode),
-            "owner": owner, "hidden": n.startswith("."), "writable": os.access(p, os.W_OK), "mime": "" if isdir else (mimetypes.guess_type(n)[0] or "")}
+            "owner": owner, "hidden": hidden, "writable": os.access(p, os.W_OK), "mime": "" if isdir else (mimetypes.guess_type(n)[0] or "")}
 
 def op_list(a, home):
+    if WIN and to_os(str(a.get("path") or home).strip().replace("~", home, 1)) is None:     # "/": the drives
+        return {"path": "/", "parent": None, "home": home, "items": drives(), "more": False, "writable": False, "free": 0, "total": 0}
     d = norm(a.get("path"), home)
     if not os.path.isdir(d): raise ValueError("that folder doesn't exist")
     try: names = os.listdir(d)
@@ -51,7 +118,8 @@ def op_list(a, home):
     items = [e for e in (entry(d, n) for n in names) if e]
     items.sort(key=lambda e: (not e["dir"], e["name"].lower()))
     du = shutil.disk_usage(d)
-    return {"path": d, "parent": os.path.dirname(d) if d != "/" else None, "home": home, "items": items[:5000], "more": len(items) > 5000,
+    parent = (None if d == "/" else os.path.dirname(d)) if not WIN else ("/" if os.path.dirname(d) == d else os.path.dirname(d))
+    return {"path": d, "parent": parent, "home": home, "items": items[:5000], "more": len(items) > 5000,
             "writable": os.access(d, os.W_OK), "free": du.free, "total": du.total}
 
 def op_mkdir(a, home):
@@ -74,7 +142,7 @@ def op_rename(a, home):
     else: dst = os.path.join(os.path.dirname(src), name_ok(a.get("name")))
     if os.path.isdir(dst) and not os.path.isdir(src): dst = os.path.join(dst, os.path.basename(src))   # moved into a folder
     if os.path.lexists(dst): raise ValueError(f"“{os.path.basename(dst)}” already exists there")
-    if os.path.isdir(src) and (dst + "/").startswith(src.rstrip("/") + "/"): raise ValueError("a folder can't go inside itself")
+    if os.path.isdir(src) and (dst + os.sep).startswith(src.rstrip(os.sep) + os.sep): raise ValueError("a folder can't go inside itself")
     shutil.move(src, dst); return {"ok": True, "path": dst}
 
 def op_copy(a, home):
@@ -94,8 +162,8 @@ def op_trash(a, home):
     for raw in (a.get("paths") or [a.get("path")])[:500]:
         p = norm(raw, home)
         if not os.path.lexists(p): continue
-        if p in ("/", home): raise ValueError("that can't be deleted")
-        tdir = os.path.join(home, ".local/share/Trash")
+        if p in ("/", home) or (WIN and (p == to_os(home) or os.path.dirname(p) == p)): raise ValueError("that can't be deleted")
+        tdir = os.path.join(to_os(home), "Nova Trash") if WIN else os.path.join(home, ".local/share/Trash")
         os.makedirs(f"{tdir}/files", exist_ok=True); os.makedirs(f"{tdir}/info", exist_ok=True)
         base = os.path.basename(p); n = base; i = 2
         while os.path.lexists(f"{tdir}/files/{n}") or os.path.lexists(f"{tdir}/info/{n}.trashinfo"): n = f"{base}.{i}"; i += 1
@@ -137,3 +205,6 @@ def op_put(a, home, data):
 
 OPS = {"list": op_list, "mkdir": op_mkdir, "new": op_new, "rename": op_rename, "copy": op_copy, "trash": op_trash, "read": op_read}
 DATA_OPS = {"write": op_write, "put": op_put}
+if WIN:                                                            # answers carry /C/… paths, like every other server's
+    OPS = {k: (lambda f: lambda a, home: ui(f(a, home)))(f) for k, f in OPS.items()}
+    DATA_OPS = {k: (lambda f: lambda a, home, data: ui(f(a, home, data)))(f) for k, f in DATA_OPS.items()}

@@ -455,10 +455,30 @@ def shell_user():
     return people[0] if len(people) == 1 else None
 
 # ── the file manager: as your normal account (files.py) ──
+def _win_files_account():
+    """Windows: whose files (winhost.ssh_account: ssh_user, else whoever is signed in). PowerShell takes a second or two,
+    so the answer is kept 10 minutes — every click in the file manager is a new helper process."""
+    cache = plat.p("/var/lib/nova-api/files-account.json"); want = str(SITE.get("ssh_user") or "")
+    c = load_json(cache, {})
+    if c.get("want") == want and time.time() - c.get("t", 0) < 600 and c.get("home"): return c
+    import winhost
+    a = winhost.ssh_account(SITE)
+    if not a or not a.get("home"): return None
+    c = {"want": want, "t": time.time(), "user": a["user"], "home": a["home"]}
+    try:
+        with open(cache, "w") as f: json.dump(c, f)
+    except OSError: pass
+    return c
+
 def _files_user():
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     import files
     if SITE.get("file_manager", True) is False: fail("the file manager is turned off (file_manager in /etc/nova-api/config.json)")
+    if plat.WINDOWS:                    # no dropping to the account there: files.py keeps to what it may touch (allowed())
+        import types
+        a = _win_files_account()
+        if not a: fail("Nova couldn't tell which Windows account to use — sign in to the PC, or set ssh_user in Nova's config")
+        return files, types.SimpleNamespace(pw_name=a["user"], pw_dir=files.to_ui(a["home"]))
     u = shell_user()
     if not u: fail("this server has several accounts — pick yours in sudo nova setup (“Account the app's Terminal signs in as”)")
     files.drop(u); return files, u

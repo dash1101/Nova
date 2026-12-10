@@ -293,7 +293,8 @@ def ssh_write(a, f, d, lines, fail):
 SHARED = {"containers", "containers-stats", "container", "container-info", "container-logs", "container-diagnose", "container-policy",
           "notify-paired", "notify-ssh-key", "notify-revoked", "get-notify", "set-notify", "discord-status", "discord-set", "discord-test",
           "alerts-dismiss", "alerts-undismiss", "events-delete", "events-restore", "recommendations-snooze",
-          "programs", "program-search", "task-start", "task-list", "task-status", "task-stop"}
+          "programs", "program-search", "task-start", "task-list", "task-status", "task-stop",
+          "files", "files-data", "files-get"}           # the file manager: files.py keeps out of Windows' own folders there
 # Background tasks a Windows server can run so far (winget programs and updates; container updates with Docker Desktop)
 WIN_TASKS = {"program-install", "program-remove", "updates-check", "apt-upgrade", "containers-update"}
 

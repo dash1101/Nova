@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-beta.8 (server)
+- **Files on Windows servers.** The file manager (app and Nova web) now works on a Windows server: browse every drive,
+  upload, download, open and edit text files, make folders, rename, move, copy and delete. It uses the same account as
+  the Terminal. Paths look like everywhere else (`/C/Users/you`, and `/` lists the drives), so nothing changed in the
+  apps.
+  - Nova's helper runs as SYSTEM on Windows and can't become your account, so the file manager keeps out of Windows'
+    own folders (Windows, Program Files, ProgramData, Recovery…) and other people's profiles by itself.
+  - Deleting moves things to a "Nova Trash" folder in your profile, where you can get them back from Explorer.
+  - As everywhere, only admins can use it, and a browser needs your phone's approval before it changes files.
+
 ## 1.0.0-beta.7 (server and apps)
 - **A switch for USB drives in Notifications** (app and Nova web), next to "USB devices". Boards like a Raspberry Pi
   Pico or an ESP32 show up as a small drive every time they're flashed or reset, so Nova kept announcing a new drive

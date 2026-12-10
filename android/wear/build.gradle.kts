@@ -19,8 +19,8 @@ android {
         applicationId = "app.novalabs.nova"
         minSdk = 30                       // Wear OS 3+
         targetSdk = 36
-        versionCode = 102
-        versionName = "1.0.0-beta.7"
+        versionCode = 103
+        versionName = "1.0.0-beta.8"
     }
 
     signingConfigs {
