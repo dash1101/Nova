@@ -254,7 +254,7 @@ q = urllib.parse.quote
 CFGF = os.path.join(DATA, "config", "config.json"); cfgf = json.loads(open(CFGF, encoding="utf-8").read())
 if not cfgf.get("ssh_user"): json.dump({**cfgf, "ssh_user": os.environ.get("USERNAME", "")}, open(CFGF, "w", encoding="utf-8"))   # (a runner has nobody at the screen)
 s, r = d.call("GET", "/api/v1/files?path=/", timeout=90)
-check("/ lists the drives", s == 200 and any(i.get("name") == "C" and i.get("dir") for i in r.get("items", [])), (s, str(r)[:300]))
+check("/ lists the drives", s == 200 and any(i.get("name") == "C" and i.get("dir") for i in r.get("items", [])), (s, str(r)[:300], helper("files", json.dumps({"op": "list", "path": "/"}))))
 s, r = d.call("GET", "/api/v1/files", timeout=90); home = r.get("home", "")
 check("…and it opens in your profile, as /C/Users/you", s == 200 and home.lower().startswith("/c/users/") and r.get("path") == home and r.get("parent") == "/C/Users", (s, str(r)[:300]))
 s, r = d.call("POST", "/api/v1/files", {"op": "mkdir", "path": home, "name": "nova files test"}); t = home + "/nova files test"
