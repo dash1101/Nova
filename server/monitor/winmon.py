@@ -160,8 +160,39 @@ def check_updates(m):
     except ImportError: pass
     m.condition("sys:reboot", need, "info", "Windows needs a restart to finish updates", "Restart when it suits you: Power → Restart in the Nova app.")
 
+
+def _ago(sec):
+    if sec < 3600: return f"{max(1, int(sec // 60))} min ago"
+    if sec < 2 * 86400: return f"{int(sec // 3600)} h ago"
+    return f"{int(sec // 86400)} days ago"
+
+def check_os_backup(m):
+    """File History (Windows' own backup of your folders): set up for an account when its FileHistory configuration exists;
+    it rewrites its local catalog after every backup, so that file's date is when the last one finished. A warning
+    when it hasn't backed up for a while (os_backup_stale_hours, default 3 days)."""
+    import glob, re as _re
+    users = os.path.join(os.environ.get("SystemDrive", "C:") + "\\", "Users")
+    confs = glob.glob(os.path.join(users, "*", "AppData", "Local", "Microsoft", "Windows", "FileHistory", "Configuration", "Config1.xml"))
+    if not confs:
+        m.metrics["data_backup"] = "File History isn't set up"; return
+    last, target = None, ""
+    for c in confs:
+        cats = glob.glob(os.path.join(os.path.dirname(c), "Catalog*.edb"))
+        if cats: last = max(last or 0, max(os.path.getmtime(x) for x in cats))
+        try: target = target or (_re.search(r"<TargetUrl>(.*?)</TargetUrl>", open(c, encoding="utf-16", errors="replace").read(), _re.S) or [None, ""])[1]
+        except (OSError, UnicodeError):
+            try: target = target or (_re.search(r"<TargetUrl>(.*?)</TargetUrl>", open(c, errors="replace").read(), _re.S) or [None, ""])[1]
+            except OSError: pass
+    age = time.time() - last if last else None
+    m.metrics["data_backup"] = "File History · " + (_ago(age) if age is not None else "no backup yet")
+    limit = m.cfg["thresholds"].get("os_backup_stale_hours", 72)
+    gone = bool(target) and not target.startswith("\\\\") and not os.path.exists(target)
+    m.condition("backup:os", age is None or age > limit * 3600, "warning",
+                "File History hasn't backed up " + ("yet" if age is None else f"in {int(age // 86400)} days"),
+                ("Its backup drive isn't connected. " if gone else "") + "Check it in Settings → Backup (or Control Panel → File History).")
+
 def steps(m, smart_due, web_due):
     return [(lambda: check_last_boot(m), "check_last_boot"), (m.drain_spool, "drain_spool"), (lambda: check_load_mem(m), "check_load_mem"),
             (lambda: check_disks(m), "check_disks"), (lambda: check_drives(m, smart_due or not m.st["counters"].get("win_drives")), "check_drives"),
             (lambda: check_services(m), "check_services"), (lambda: check_containers(m), "check_containers"), (lambda: check_updates(m), "check_updates"),
-            (lambda: m.check_public(web_due), "check_public")]
+            (lambda: check_os_backup(m), "check_os_backup"), (lambda: m.check_public(web_due), "check_public")]

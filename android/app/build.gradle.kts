@@ -19,8 +19,8 @@ android {
         applicationId = "app.novalabs.nova"
         minSdk = 24
         targetSdk = 36
-        versionCode = 103
-        versionName = "1.0.0-beta.8"
+        versionCode = 104
+        versionName = "1.0.0-beta.9"
     }
 
     signingConfigs {

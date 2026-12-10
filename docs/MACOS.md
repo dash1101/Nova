@@ -66,7 +66,8 @@ exit with 0 or 1, and end with one line to parse, the same as on Windows:
 | Nova web in a browser | ✅ | `https://<address>:8495` |
 | Updating Nova itself | ✅ | from the app (Settings → Software update), the Nova Server window or `sudo nova update` — signature checked each way |
 | Programs and updates (Homebrew), macOS updates | ❌ | planned |
-| App store containers, compose editing, backups | ❌ | planned |
+| App store containers, compose editing | ❌ | planned |
+| Backups | ◐ | Time Machine: Status shows when it last backed up (or that it's running), and Nova warns when it hasn't for 3 days. Nova's own backup jobs are planned. |
 | Storage wizard, partitions, RAID | ❌ | Disk Utility for now |
 | Lighting, diagnostics, free up space, the assistant's on-server model | ❌ | Linux only for now |
 

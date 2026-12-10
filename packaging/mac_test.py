@@ -187,6 +187,7 @@ except Exception as e: stt = {"_": str(e)}
 check("writes the server's status, readable by anyone on this Mac (hub apps read it)", stt.get("level") in ("ok", "info", "warning", "critical"), str(stt)[:300])
 mt = stt.get("metrics", {})
 check("…with memory, uptime and storage", "memory" in mt and "uptime" in mt and any(x.get("mount") == "/" for x in mt.get("storage", [])), mt)
+check("…and the Mac's own backup (Time Machine)", str(mt.get("data_backup", "")).startswith("Time Machine") or mt.get("data_backup") == "running now", (mt.get("data_backup"), [a for a in stt.get("active", []) if "check failed" in str(a)]))
 check("…and where Nova answers (for hub apps)", stt.get("setup", {}).get("done") is True and stt.get("ports", {}).get("https") == 8495 and str(stt.get("urls", {}).get("local", "")).startswith("https://"), {k_: stt.get(k_) for k_ in ("setup", "ports", "urls")})
 print("     ", stt.get("headline"), "|", json.dumps(mt)[:400])
 rc, so, se = nova("alert", "info", "Hello from the test", "A test alert."); time.sleep(25)

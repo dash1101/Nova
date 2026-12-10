@@ -103,8 +103,47 @@ def check_containers(m):
                     f"Container {'keeps restarting' if state == 'restarting' else 'is unhealthy'}: {name}", status)
     m.metrics["containers"] = f"{running}/{total} running"
 
+
+def _ago(sec):
+    if sec < 3600: return f"{max(1, int(sec // 60))} min ago"
+    if sec < 2 * 86400: return f"{int(sec // 3600)} h ago"
+    return f"{int(sec // 86400)} days ago"
+
+def check_os_backup(m):
+    """Time Machine: when it last finished (from its own settings, so a disconnected drive doesn't matter), whether it's
+    running, and a warning when it hasn't backed up for a while (os_backup_stale_hours, default 3 days)."""
+    import plistlib, datetime as dt
+    try: tm = plistlib.load(open("/Library/Preferences/com.apple.TimeMachine.plist", "rb"))
+    except (OSError, ValueError, plistlib.InvalidFileException): tm = {}
+    dests = tm.get("Destinations") or []
+    if not dests and not tm.get("AutoBackup"):
+        m.metrics["data_backup"] = "Time Machine isn't set up"; return
+    last = None
+    for d in dests:
+        for k in ("SnapshotDates", "ReferenceLocalSnapshotDate"):
+            v = d.get(k); v = (v[-1] if isinstance(v, list) and v else v)
+            if isinstance(v, dt.datetime):
+                t = v.replace(tzinfo=dt.timezone.utc).timestamp() if v.tzinfo is None else v.timestamp()
+                last = max(last or 0, t)
+    if last is None:                                               # older macOS: ask tmutil (needs the drive)
+        rc, out = machost.run(["tmutil", "latestbackup"], 30)[:2] if hasattr(machost, "run") else (1, "")
+        mt = re.search(r"(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)", out or "")
+        if mt: last = time.mktime(tuple(int(x) for x in mt.groups()) + (0, 0, -1))
+    running = False
+    try:
+        import subprocess
+        st = subprocess.run(["tmutil", "status"], capture_output=True, text=True, timeout=30).stdout
+        running = bool(re.search(r"Running = 1", st))
+    except Exception: pass
+    age = time.time() - last if last else None
+    m.metrics["data_backup"] = "running now" if running else ("Time Machine · " + (_ago(age) if age is not None else "no backup yet"))
+    limit = m.cfg["thresholds"].get("os_backup_stale_hours", 72)
+    m.condition("backup:os", not running and (age is None or age > limit * 3600), "warning",
+                "Time Machine hasn't backed up " + ("yet" if age is None else f"in {int(age // 86400)} days"),
+                "Check that the backup drive is connected and Time Machine is on (System Settings → General → Time Machine).")
+
 def steps(m, smart_due, web_due):
     return [(lambda: check_last_boot(m), "check_last_boot"), (m.drain_spool, "drain_spool"), (lambda: check_load_mem(m), "check_load_mem"),
             (lambda: check_disks(m), "check_disks"), (lambda: check_drives(m, smart_due or not m.st["counters"].get("mac_drives")), "check_drives"),
             (lambda: check_services(m), "check_services"), (lambda: check_containers(m), "check_containers"),
-            (lambda: m.check_public(web_due), "check_public")]
+            (lambda: check_os_backup(m), "check_os_backup"), (lambda: m.check_public(web_due), "check_public")]

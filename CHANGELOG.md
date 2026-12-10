@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.9 (server)
+- **Backups on Windows and Mac servers, through the system's own backup.** Nova now watches Time Machine on a Mac and
+  File History on Windows. Status (app and Nova web) shows when the last backup finished ("Time Machine · 3 h ago"),
+  or that one is running, or that it isn't set up. When backups stop for 3 days, for example because the backup drive
+  was unplugged, you get a warning that clears by itself after the next backup. Nova's own backup jobs (as on Linux)
+  are still to come on Windows and Mac.
+
 ## 1.0.0-beta.8 (server)
 - **Files on Windows servers.** The file manager (app and Nova web) now works on a Windows server: browse every drive,
   upload, download, open and edit text files, make folders, rename, move, copy and delete. It uses the same account as

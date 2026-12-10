@@ -64,7 +64,7 @@ for approval, `setup`, `ports`, `urls` and the check-up's findings (`doctor`); `
 | The app's Terminal (SSH) | ✅ | through Windows' **OpenSSH Server** (Settings → System → Optional features). The app adds its key for you after your fingerprint: an administrator's goes in `%ProgramData%\ssh\administrators_authorized_keys`, anyone else's in their own `.ssh\authorized_keys`. It signs in as whoever is signed in at the PC (set `ssh_user` in the config to choose) |
 | Files (browse, upload, download, edit, move, delete) | ✅ | as the account the Terminal uses; Windows' own folders and other people's profiles are off limits; deleted files go to "Nova Trash" in your profile; paths look like /C/Users/you |
 | The built-in terminal (without SSH) | ❌ | planned (needs Windows' ConPTY); the Terminal works through Windows' OpenSSH Server |
-| Backups | ❌ | planned |
+| Backups | ◐ | Windows' own File History: Status shows when it last backed up, and Nova warns when it hasn't for 3 days. Nova's own backup jobs are planned. |
 | Storage wizard, partitions, RAID, SMART self-tests, unmounting | ❌ | Windows' own tools for now |
 | Updating Nova itself | ✅ | from the app (Settings → Software update), the Nova Server window or `nova update` — signature checked each way |
 | Lighting module, assistant brain, Labs | ❌ | Linux only for now |

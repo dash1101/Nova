@@ -241,6 +241,7 @@ st = json.load(open(status)) if os.path.exists(status) else {}
 check("writes the server's status", st.get("level") in ("ok", "warning", "critical"), str(st)[:300])
 m = st.get("metrics", {})
 check("…with memory, uptime and storage", "memory" in m and "uptime" in m and len(m.get("storage", [])) >= 1 and "root_used" in m, m)
+check("…and Windows' own backup (File History)", str(m.get("data_backup", "")).startswith("File History"), (m.get("data_backup"), [a for a in st.get("active", []) if "check failed" in str(a)]))
 print("     ", st.get("headline"), "|", json.dumps(m)[:400])
 print("      active:", json.dumps(st.get("active"))[:500])
 rc, so, se = nova("alert", "info", "CI says hello", "from the Windows test"); check("nova alert queues a message", rc == 0, (rc, so, se))
