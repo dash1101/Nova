@@ -53,8 +53,10 @@ def helper(*args, timeout=90):
         if not b: break
         buf += b
     r = json.loads(buf)
-    try: return r["rc"], json.loads(r["stdout"] or "{}")
+    try: res = json.loads(r["stdout"] or "{}")
     except ValueError: return r["rc"], {"_stdout": r["stdout"][-300:], "_stderr": r["stderr"][-600:]}
+    if r["rc"] != 0 and r.get("stderr") and isinstance(res, dict): res["_stderr"] = r["stderr"][-900:]   # (a crash: its traceback)
+    return r["rc"], res
 
 print("\nThe API")
 s, r = raw("GET", "/api/v1/ping"); check("ping answers", s == 200, (s, r))
